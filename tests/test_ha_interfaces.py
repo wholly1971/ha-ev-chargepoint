@@ -84,6 +84,13 @@ class HomeAssistantInterfaceTests(unittest.TestCase):
         with self.assertRaises(Unauthorized):
             ws_approve_invoice(SimpleNamespace(), SimpleNamespace(user=SimpleNamespace(is_admin=False)), {'id': 1})
 
+    def test_invoice_download_requires_admin(self):
+        from types import SimpleNamespace
+        from homeassistant.exceptions import Unauthorized
+        from custom_components.ev_chargepoint.websocket import ws_invoice
+        with self.assertRaises(Unauthorized):
+            ws_invoice(SimpleNamespace(), SimpleNamespace(user=SimpleNamespace(is_admin=False)), {'id': 1})
+
     def test_no_email_setup_does_not_require_server_or_recipient(self):
         from types import SimpleNamespace
         from custom_components.ev_chargepoint.config_flow import validate
