@@ -54,8 +54,8 @@ class BillingSensor(CoordinatorEntity, SensorEntity):
             return round(float(bucket["kwh"]), 6) if bucket else 0
         if self.kind == "cost":
             return ledger.totals(period)[2] if bucket else "0.00"
-        if any(p < period and p < ledger.data.get("cycle_cutover_month", "9999-99") and p not in ledger.data["invoices"] for p in ledger.data["months"]) or any(
-            bucket["closed"] and key not in ledger.data["invoices"] and (bucket["gap_seconds"] or bucket["partial"]) and float(bucket["kwh"]) > 0
+        if any(
+            bucket['mode'] != 'monthly' and bucket["closed"] and key not in ledger.data["invoices"] and (bucket["gap_seconds"] or bucket["partial"]) and float(bucket["kwh"]) > 0
             for key, bucket in ledger.data.get("cycles", {}).items()):
             return "review_required"
         if self.coordinator.config.get("smtp_provider") != "none" and any(

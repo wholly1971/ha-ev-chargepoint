@@ -316,7 +316,8 @@ class Ledger:
         temporary = Ledger({"cursor": None, "months": {"0000-00": bucket}, "invoices": {},
                             "delivery": {}, "days": {}})
         invoice = temporary.issue("0000-00", "9999-99", entry_id, now, approve,
-                                  invoice_billing_option=invoice_billing_option)
+                                  invoice_billing_option=invoice_billing_option,
+                                  recorded_usage=bucket['mode'] == 'monthly')
         invoice.update(number=f"EV-{entry_id}-{key}", period=key, billing_period=bucket["mode"],
                        period_start=bucket["start"], period_end=bucket["end"], days=deepcopy(bucket["days"]))
         self.data["invoices"][key] = invoice
@@ -336,7 +337,7 @@ class Ledger:
             tax = sum((decimal(value) for value in tax_summary(bucket).values()), ZERO)
         return money(subtotal), money(tax), money(subtotal + tax)
 
-    def issue(self, period, current_period, entry_id, issued_at, approve=False, *, invoice_billing_option=None):
+    def issue(self, period, current_period, entry_id, issued_at, approve=False, *, invoice_billing_option=None, recorded_usage=False):
         if period >= current_period:
             raise ValueError("Only completed calendar months can be invoiced")
         if period in self.data["invoices"]:
@@ -344,7 +345,7 @@ class Ledger:
         if invoice_billing_option is not None and invoice_billing_option not in INVOICE_LAYOUT_LABELS:
             raise ValueError("Invalid invoice billing option")
         bucket = self.data["months"][period]
-        if (bucket["gap_seconds"] or bucket["partial"]) and not approve:
+        if (bucket["gap_seconds"] or bucket["partial"]) and not (approve or recorded_usage):
             raise ValueError("Incomplete readings need approval")
         subtotal, tax, total = self.totals(period)
         invoice = {
@@ -364,6 +365,7 @@ class Ledger:
             "gap_seconds": bucket["gap_seconds"],
             "partial": bucket["partial"],
             "approved_incomplete": bool(approve),
+            "recorded_usage_billing": bool(recorded_usage),
         }
         if invoice_billing_option is not None:
             invoice["settings"]["invoice_billing_option"] = invoice_billing_option
@@ -488,7 +490,8 @@ def invoice_text(invoice):
         ]
     )
     if invoice["partial"] or invoice["gap_seconds"]:
-        lines.append(f"Approved incomplete period. Missing data: {invoice['gap_seconds']} seconds.")
+        label = 'Recorded usage billing' if invoice.get('recorded_usage_billing') else 'Approved incomplete period'
+        lines.append(f"{label}. Missing data: {invoice['gap_seconds']} seconds. Only recorded usage is billed.")
     if invoice.get("tax_breakdown"):
         lines.append("GST breakdown: " + "; ".join(f"{rate}%: {amount} {config['currency']}" for rate, amount in invoice["tax_breakdown"].items()))
     return "\n".join(lines)

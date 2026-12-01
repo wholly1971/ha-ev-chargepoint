@@ -123,6 +123,29 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.mail.assert_called_once()
         self.assertEqual(self.runtime.ledger.data["delivery"]["2026-01"], "submitted")
 
+    async def test_monthly_gaps_bill_recorded_usage_once_at_month_end(self):
+        ledger = self.runtime.ledger
+        bucket = ledger.data['months']['2026-01']
+        bucket.update(partial=True, gap_seconds=3600)
+        await self.runtime._invoice_completed(datetime(2026, 1, 31, 23, 59, 59, tzinfo=timezone.utc))
+        self.mail.assert_not_called()
+        await self.runtime._invoice_completed(NOW)
+        invoice = ledger.data['invoices']['2026-01']
+        self.assertEqual(invoice['total'], '3.00')
+        self.assertEqual(invoice['gap_seconds'], 3600)
+        self.assertTrue(invoice['recorded_usage_billing'])
+        self.assertFalse(invoice['approved_incomplete'])
+        self.assertTrue(invoice['partial'])
+        self.assertIn('Recorded usage billing', runtime_module.invoice_html(invoice))
+        await self.runtime._invoice_completed(NOW)
+        self.mail.assert_called_once()
+
+    async def test_empty_month_does_not_send_automatic_invoice(self):
+        self.runtime.ledger.data['months']['2026-01'].update(kwh='0', lines={}, partial=True, gap_seconds=3600)
+        await self.runtime._invoice_completed(NOW)
+        self.assertFalse(self.runtime.ledger.data['invoices'])
+        self.mail.assert_not_called()
+
     async def test_targeted_approval_leaves_other_incomplete_month_unissued(self):
         ledger = self.runtime.ledger
         ledger.data['months']['2025-12'] = deepcopy(ledger.data['months']['2026-01'])
@@ -209,6 +232,14 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             html.write_text('Existing private invoice', encoding='utf-8')
             write(self.runtime, invoice)
             self.assertEqual(pdf.read_bytes(), original)
+            before = deepcopy(self.runtime.ledger.data)
+            pdf.with_suffix('.pdf.layout').unlink()
+            pdf.write_bytes(b'%PDF-old-spaced-layout')
+            write(self.runtime, invoice)
+            self.assertNotEqual(pdf.read_bytes(), b'%PDF-old-spaced-layout')
+            self.assertEqual(pdf.with_suffix('.pdf.layout').read_text(encoding='utf-8'), 'compact-1')
+            self.assertEqual(self.runtime.ledger.data, before)
+            self.mail.assert_not_called()
             pdf.unlink()
             write(self.runtime, invoice)
             self.assertTrue(pdf.read_bytes().startswith(b'%PDF-'))
@@ -283,10 +314,10 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         await self.runtime._invoice_completed(NOW)
         self.mail.assert_called_once()
 
-    async def test_incomplete_month_blocks_email_until_approved(self):
+    async def test_manual_approval_after_automatic_monthly_send_does_not_resend(self):
         self.runtime.ledger.data["months"]["2026-01"]["gap_seconds"] = 60
         await self.runtime._invoice_completed(NOW)
-        self.mail.assert_not_called()
+        self.mail.assert_called_once()
         await self.runtime.async_approve()
         self.mail.assert_called_once()
 

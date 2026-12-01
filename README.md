@@ -15,7 +15,7 @@
 Home Assistant custom integration for scheduled EV charging, electricity charges,
 and monthly customer invoices. Install as a HACS custom repository.
 
-**Current release: 0.6.2.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
+**Current release: 0.6.3.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
 delivery testing is still required before customer use.
 
 Install a numbered release in HACS, rather than `main` or a commit hash, for
@@ -130,8 +130,7 @@ Home Assistant outage can also prevent scheduled switch control.
 
 Monthly billing is the existing default. In **Invoice Billing Options** or the
 portal's **Billing period** selector choose each charge, daily, weekly or monthly.
-The first sample after a completed period closes creates its invoice. Incomplete
-readings require **Approve all incomplete completed billing periods**; approval
+Monthly invoices automatically bill recorded usage after month end, with gaps disclosed. Other incomplete billing periods require **Approve all incomplete completed billing periods**; approval
 can also send the bills when automatic email is enabled. Review the status first.
 
 Monthly energy/cost sensors remain monthly reporting totals for every cadence.
@@ -424,3 +423,9 @@ incomplete period, so use the targeted command when approving only one month.
 ### Dashboard PDF access (0.6.2)
 
 In Invoices, select **Open latest invoice PDF** or **Open PDF** beside an invoice. The preview provides Open PDF and Download PDF; compatible browsers also show Share / Save PDF. On iPhone, open the PDF and use Share > Save to Files. Refresh the dashboard after updating its card resource. Administrator access is required. Viewing a saved PDF does not issue or email an invoice. HTML API access remains available for older clients.
+
+### Automatic monthly recorded-usage billing (0.6.3)
+
+Monthly bills close automatically at the local month boundary and use only recorded consumption, even when readings have gaps or the first month is partial. Missing-reading disclosures remain in the invoice and graph; no usage is estimated. A zero-energy, zero-total month does not send an empty automatic invoice. The portal shows green Billing for the current month and Issued for invoiced months. Other billing periods retain their review rules. PDF save failures still withhold email, and failed or uncertain submissions require deliberate retry.
+
+Invoice rows now use compact spacing. Existing saved PDFs refresh their presentation once from the original immutable snapshot; invoice numbers, amounts and email records stay unchanged, and opening a PDF does not resend it.

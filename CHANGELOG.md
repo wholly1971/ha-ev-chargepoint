@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3 - 2026-12-01
+
+- Compact PDF invoice rows and refresh existing PDF presentation from immutable snapshots without resending email.
+- Automatically issue monthly invoices from recorded usage despite meter gaps; preserve missing-data disclosures, accounting totals, PDF-save and duplicate-send guards. Do not email zero-energy, zero-total months.
+- Replace monthly Incomplete badges with green Billing, Issued, Processing or No charge statuses. Other billing periods retain their review rules.
+
 ## 0.6.2 - 2026-12-01
 
 - Fix dashboard invoice downloads to retrieve the archived PDF through authenticated administrator access instead of downloading HTML.
