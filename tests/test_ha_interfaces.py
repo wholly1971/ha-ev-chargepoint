@@ -75,7 +75,14 @@ class HomeAssistantInterfaceTests(unittest.TestCase):
         with patch("homeassistant.components.websocket_api.async_register_command") as register:
             async_register(hass)
             async_register(hass)
-        self.assertEqual(register.call_count, 2)
+        self.assertEqual(register.call_count, 3)
+
+    def test_targeted_invoice_approval_requires_admin(self):
+        from types import SimpleNamespace
+        from homeassistant.exceptions import Unauthorized
+        from custom_components.ev_chargepoint.websocket import ws_approve_invoice
+        with self.assertRaises(Unauthorized):
+            ws_approve_invoice(SimpleNamespace(), SimpleNamespace(user=SimpleNamespace(is_admin=False)), {'id': 1})
 
     def test_no_email_setup_does_not_require_server_or_recipient(self):
         from types import SimpleNamespace

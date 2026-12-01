@@ -255,6 +255,37 @@ class BillingRuntime(DataUpdateCoordinator):
             await self._invoice_completed(dt_util.utcnow(), approve=True)
             self.async_set_updated_data(self.ledger.data)
 
+    async def async_approve_month(self, period, expected_total, expected_currency):
+        """Approve and email exactly one reviewed month, never all withheld periods."""
+        async with self.lock:
+            now = dt_util.utcnow()
+            current = dt_util.as_local(now).strftime('%Y-%m')
+            if period >= current or period not in self.ledger.data['months']:
+                raise ValueError('Select an existing completed month')
+            existing = self.ledger.data['invoices'].get(period)
+            if not existing and period >= self.ledger.data.get('cycle_cutover_month', '9999-99'):
+                raise ValueError('This month is covered by billing-cycle invoices')
+            bucket = self.ledger.data['months'][period]
+            total = existing['total'] if existing else self.ledger.totals(period)[2]
+            currency = (existing or bucket)['settings']['currency']
+            if decimal(total) != decimal(expected_total) or currency != expected_currency:
+                raise ValueError('The invoice total or currency differs from the reviewed amount')
+            if self.config.get('smtp_provider') == 'none':
+                raise ValueError('Configure an email provider before requesting invoice email')
+            invoice = self.ledger.issue(period, current, self.entry.entry_id, now, approve=True,
+                invoice_billing_option=self.config.get('invoice_billing_option', 'itemised'))
+            await self.store.async_save(self.ledger.data)
+            try:
+                await self.hass.async_add_executor_job(self._write_invoice, invoice)
+                if self.ledger.data['delivery'].get(period) == 'pending':
+                    await self._send(period)
+            finally:
+                self.async_set_updated_data(self.ledger.data)
+            return {'period': period, 'number': invoice['number'], 'total': invoice['total'],
+                    'currency': currency, 'tax': invoice['tax'], 'kwh': invoice['kwh'],
+                    'gap_seconds': invoice['gap_seconds'], 'approved_incomplete': invoice['approved_incomplete'],
+                    'delivery': self.ledger.data['delivery'].get(period)}
+
     async def async_retry(self):
         async with self.lock:
             for period, status in list(self.ledger.data["delivery"].items()):
