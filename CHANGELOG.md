@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 - 2026-12-01
+
+- Add an administrator-only, single-month approval-and-email command bound to a reviewed total and currency, avoiding approval of unrelated incomplete months.
+- Preserve missing-readings disclosures, immutable snapshots, PDF-save guards and duplicate/uncertain-email safeguards. Reject months already covered by billing-cycle invoices.
+
 ## 0.6.0 - 2026-11-15
 
 - Add a configurable 30-minute continuous-idle outlet shutoff, with a default 100 W active-charging threshold, applying to automatic and manual charging.

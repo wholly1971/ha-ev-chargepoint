@@ -4,6 +4,7 @@ import voluptuous as vol
 
 from homeassistant.components import websocket_api
 from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
 
 from .billing import invoice_html
 from .const import DOMAIN
@@ -64,4 +65,28 @@ def async_register(hass):
         return
     websocket_api.async_register_command(hass, ws_invoice)
     websocket_api.async_register_command(hass, ws_daily)
+    websocket_api.async_register_command(hass, ws_approve_invoice)
     hass.data[key] = True
+
+
+@websocket_api.websocket_command({
+    vol.Required('type'): 'ev_chargepoint/approve_and_email_invoice',
+    vol.Required('entry_id'): str,
+    vol.Required('period'): vol.Match(r'^\d{4}-(0[1-9]|1[0-2])$'),
+    vol.Required('expected_total'): vol.Match(r'^\d+\.\d{2}$'),
+    vol.Required('expected_currency'): vol.Match(r'^[A-Z]{3}$'),
+})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_approve_invoice(hass, connection, msg):
+    """Explicit administrator approval bound to one month and reviewed amount."""
+    runtime = _runtime(hass, connection, msg)
+    if runtime is None:
+        return
+    try:
+        result = await runtime.async_approve_month(msg['period'], msg['expected_total'], msg['expected_currency'])
+    except (OSError, ValueError, HomeAssistantError):
+        connection.send_error(msg['id'], 'invoice_error',
+                              'Invoice approval/save failed. Read invoice/delivery status before retrying; the reviewed total must match.')
+    else:
+        connection.send_result(msg['id'], result)

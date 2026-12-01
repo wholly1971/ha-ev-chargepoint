@@ -123,6 +123,42 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.mail.assert_called_once()
         self.assertEqual(self.runtime.ledger.data["delivery"]["2026-01"], "submitted")
 
+    async def test_targeted_approval_leaves_other_incomplete_month_unissued(self):
+        ledger = self.runtime.ledger
+        ledger.data['months']['2025-12'] = deepcopy(ledger.data['months']['2026-01'])
+        ledger.data['months']['2025-12']['partial'] = True
+        ledger.data['months']['2026-01']['gap_seconds'] = 1000
+        result = await self.runtime.async_approve_month('2026-01', '3.00', 'AUD')
+        self.assertEqual(result['delivery'], 'submitted')
+        self.assertEqual(result['gap_seconds'], 1000)
+        self.assertTrue(result['approved_incomplete'])
+        self.assertEqual(set(ledger.data['invoices']), {'2026-01'})
+        self.mail.assert_called_once()
+        await self.runtime.async_approve_month('2026-01', '3.00', 'AUD')
+        self.mail.assert_called_once()
+
+    async def test_targeted_approval_checks_amount_currency_and_completed_month(self):
+        for period, total, currency in [('2026-01', '3.01', 'AUD'), ('2026-01', '3.00', 'USD'),
+                                        ('2026-02', '3.00', 'AUD')]:
+            with self.assertRaises(ValueError):
+                await self.runtime.async_approve_month(period, total, currency)
+        self.assertFalse(self.runtime.ledger.data['invoices'])
+        self.mail.assert_not_called()
+
+    async def test_targeted_approval_withholds_email_if_pdf_cannot_be_saved(self):
+        self.runtime._write_invoice = Mock(side_effect=ValueError('PDF failed'))
+        with self.assertRaises(ValueError):
+            await self.runtime.async_approve_month('2026-01', '3.00', 'AUD')
+        self.assertEqual(self.runtime.ledger.data['delivery']['2026-01'], 'pending')
+        self.mail.assert_not_called()
+
+    async def test_targeted_approval_does_not_retry_an_uncertain_email(self):
+        await self.runtime.async_approve_month('2026-01', '3.00', 'AUD')
+        self.runtime.ledger.data['delivery']['2026-01'] = 'sending'
+        result = await self.runtime.async_approve_month('2026-01', '3.00', 'AUD')
+        self.assertEqual(result['delivery'], 'sending')
+        self.mail.assert_called_once()
+
     async def test_daily_pdf_sent_once_without_second_monthly_invoice(self):
         from datetime import timedelta
         from decimal import Decimal

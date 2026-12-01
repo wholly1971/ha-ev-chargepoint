@@ -15,7 +15,7 @@
 Home Assistant custom integration for scheduled EV charging, electricity charges,
 and monthly customer invoices. Install as a HACS custom repository.
 
-**Current release: 0.6.0.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
+**Current release: 0.6.1.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
 delivery testing is still required before customer use.
 
 Install a numbered release in HACS, rather than `main` or a commit hash, for
@@ -405,3 +405,18 @@ override the power sensor discovery property with
 Assistant timestamps each received reading. This does not invent energy or treat
 an offline device as idle. Use Zigbee2MQTT's supported device-options API/UI;
 retain other device options and verify fresh timestamps after the change.
+
+
+### Approve one incomplete month (0.6.1)
+
+An administrator can call the authenticated WebSocket command
+`ev_chargepoint/approve_and_email_invoice` with `entry_id`, `period` (`YYYY-MM`),
+`expected_total` (two decimal places) and `expected_currency`. This explicitly
+approves recorded-only billing and emails that month using the configured provider
+and saved invoice recipient. Review the missing-reading coverage and total first.
+Other months stay unapproved. The command rejects a changed amount/currency, an
+open month or a month already covered by billing-cycle invoices. Repeated calls do
+not resend submitted, failed or uncertain emails; inspect delivery state before
+using the separate deliberate retry control. PDF files must save successfully
+before sending. The existing Approve all button still approves every completed
+incomplete period, so use the targeted command when approving only one month.
