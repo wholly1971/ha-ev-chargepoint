@@ -35,6 +35,17 @@ class BillingPeriodsTests(unittest.TestCase):
         self.assertIn('2026-01-31', billing.invoice_text(invoice))
         self.assertIn('2026-02-01T00:00:00+10:00', invoice['period_end'])
 
+    def test_monthly_cycle_gaps_do_not_block_recorded_usage_billing(self):
+        self.advance(self.now)
+        self.advance(self.now + timedelta(hours=2))
+        key, bucket = next(iter(self.closed().items()))
+        bucket.update(mode='monthly', partial=True, gap_seconds=1800)
+        invoice = self.ledger.issue_cycle(key, 'id', self.now + timedelta(hours=2))
+        self.assertEqual(invoice['total'], '0.30')
+        self.assertEqual(invoice['gap_seconds'], 1800)
+        self.assertTrue(invoice['recorded_usage_billing'])
+        self.assertFalse(invoice['approved_incomplete'])
+
     def test_week_starts_monday_and_crosses_month(self):
         self.config['billing_period'] = 'weekly'
         start = datetime(2026, 1, 26, tzinfo=self.zone)

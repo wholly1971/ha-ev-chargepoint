@@ -182,9 +182,12 @@ class BillingRuntime(DataUpdateCoordinator):
                 continue
             if period >= self.ledger.data.get("cycle_cutover_month", "9999-99"):
                 continue
+            bucket = self.ledger.data['months'][period]
+            if not approve and not float(bucket['kwh']) and self.ledger.totals(period)[2] == '0.00':
+                continue  # No charge: do not send empty historical invoices.
             try:
                 invoice = self.ledger.issue(period, current, self.entry.entry_id, now, approve,
-                    invoice_billing_option=self.config.get("invoice_billing_option", "itemised"))
+                    invoice_billing_option=self.config.get("invoice_billing_option", "itemised"), recorded_usage=True)
             except ValueError:
                 continue
             await self.store.async_save(self.ledger.data)
@@ -224,13 +227,17 @@ class BillingRuntime(DataUpdateCoordinator):
             temporary.write_text(invoice_html(invoice, logo_src=logo_data_uri()), encoding="utf-8")
             temporary.replace(path)
         pdf_path = folder / f"{invoice['period']}.pdf"
-        if not pdf_path.exists():
+        layout_path = pdf_path.with_suffix('.pdf.layout')
+        if not pdf_path.exists() or not layout_path.exists() or layout_path.read_text(encoding='utf-8') != 'compact-1':
             temporary = pdf_path.with_suffix(".pdf.tmp")
             temporary.write_bytes(invoice_pdf(invoice))
             temporary.replace(pdf_path)
+            temporary_layout = layout_path.with_suffix('.layout.tmp')
+            temporary_layout.write_text('compact-1', encoding='utf-8')
+            temporary_layout.replace(layout_path)
 
     def _read_invoice_pdf(self, invoice):
-        """Serve the private archived bytes, regenerating only a missing file."""
+        """Serve the private PDF, refreshing its layout from the immutable snapshot."""
         self._write_invoice(invoice)
         path = Path(self.hass.config.path('ev_chargepoint_invoices', self.entry.entry_id, invoice['period'] + '.pdf'))
         if path.stat().st_size > 10 * 1024 * 1024:

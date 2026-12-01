@@ -100,7 +100,7 @@ def _render_pdf(invoice, *, sample=False):
     if len(data) == 1:
         data.append([p("0", right), p("No recorded billable charging"), p("-", right), p("0.00", right)])
     table = Table(data, colWidths=[73, width - 270, 97, 100], repeatRows=1, hAlign="LEFT")
-    table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEABOVE", (0, 0), (-1, 0), 1.2, coral), ("LINEBELOW", (0, 0), (-1, 0), 1.2, coral), ("BOTTOMPADDING", (0, 0), (-1, -1), 10), ("TOPPADDING", (0, 0), (-1, -1), 10), ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]))
+    table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LINEABOVE", (0, 0), (-1, 0), 1.2, coral), ("LINEBELOW", (0, 0), (-1, 0), 1.2, coral), ("BOTTOMPADDING", (0, 0), (-1, -1), 2), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, 0), 7), ("TOPPADDING", (0, 0), (-1, 0), 7), ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 4)]))
     story += [table, Spacer(1, 12)]
     totals = Table([[p("Subtotal", right), p(invoice["subtotal"], right)],
                     [p("GST included in total", right), p(invoice["tax"], right)],
@@ -112,7 +112,8 @@ def _render_pdf(invoice, *, sample=False):
     if invoice.get("tax_breakdown"):
         notes.append("GST breakdown: " + "; ".join(f"{rate}%: {currency} {amount}" for rate, amount in invoice["tax_breakdown"].items()))
     if invoice.get("partial") or invoice.get("gap_seconds"):
-        notes.append(f"Approved incomplete period. Missing data: {invoice.get('gap_seconds', 0)} seconds. Only recorded usage is billed.")
+        label_text = 'Recorded usage billing' if invoice.get('recorded_usage_billing') else 'Approved incomplete period'
+        notes.append(f"{label_text}. Missing data: {invoice.get('gap_seconds', 0)} seconds. Only recorded usage is billed.")
     for item in invoice.get("tariffs", {}).values():
         if decimal(item.get("outside_schedule_kwh", "0")):
             notes.append(f"{item['name']}: {decimal(item['outside_schedule_kwh']):.6f} kWh recorded outside the charging schedule.")
