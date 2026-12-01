@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 - 2026-12-01
+
+- Fix dashboard invoice downloads to retrieve the archived PDF through authenticated administrator access instead of downloading HTML.
+- Add a prominent latest-invoice PDF button, preview, Open and Download controls, and Share/Save where supported.
+- Preserve existing invoice snapshots and email states; viewing a PDF never issues or resends an invoice.
+
 ## 0.6.1 - 2026-12-01
 
 - Add an administrator-only, single-month approval-and-email command bound to a reviewed total and currency, avoiding approval of unrelated incomplete months.

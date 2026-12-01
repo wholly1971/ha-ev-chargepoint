@@ -15,7 +15,7 @@
 Home Assistant custom integration for scheduled EV charging, electricity charges,
 and monthly customer invoices. Install as a HACS custom repository.
 
-**Current release: 0.6.1.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
+**Current release: 0.6.2.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
 delivery testing is still required before customer use.
 
 Install a numbered release in HACS, rather than `main` or a commit hash, for
@@ -420,3 +420,7 @@ not resend submitted, failed or uncertain emails; inspect delivery state before
 using the separate deliberate retry control. PDF files must save successfully
 before sending. The existing Approve all button still approves every completed
 incomplete period, so use the targeted command when approving only one month.
+
+### Dashboard PDF access (0.6.2)
+
+In Invoices, select **Open latest invoice PDF** or **Open PDF** beside an invoice. The preview provides Open PDF and Download PDF; compatible browsers also show Share / Save PDF. On iPhone, open the PDF and use Share > Save to Files. Refresh the dashboard after updating its card resource. Administrator access is required. Viewing a saved PDF does not issue or email an invoice. HTML API access remains available for older clients.

@@ -22,10 +22,11 @@ def _runtime(hass, connection, msg):
     vol.Required("type"): "ev_chargepoint/invoice",
     vol.Required("entry_id"): str,
     vol.Required("period"): vol.All(str, vol.Length(min=1, max=100), vol.Match(r"^[A-Za-z0-9_-]+$")),
+    vol.Optional('format', default='html'): vol.In(('html', 'pdf')),
 })
 @websocket_api.require_admin
-@callback
-def ws_invoice(hass, connection, msg):
+@websocket_api.async_response
+async def ws_invoice(hass, connection, msg):
     """Render an existing immutable snapshot, never a caller-selected file path."""
     runtime = _runtime(hass, connection, msg)
     if runtime is None:
@@ -34,7 +35,15 @@ def ws_invoice(hass, connection, msg):
     if invoice is None:
         connection.send_error(msg["id"], "not_found", "Issued invoice not found")
         return
-    connection.send_result(msg["id"], {"html": invoice_html(invoice)})
+    if msg.get('format', 'html') == 'pdf':
+        try:
+            result = await runtime.async_invoice_pdf(msg['period'])
+        except (OSError, ValueError):
+            connection.send_error(msg['id'], 'invoice_error', 'Could not read the private invoice PDF')
+            return
+    else:
+        result = {"html": invoice_html(invoice)}
+    connection.send_result(msg['id'], result)
 
 
 @websocket_api.websocket_command({

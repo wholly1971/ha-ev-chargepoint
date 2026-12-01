@@ -21,6 +21,7 @@ from .tariffs import resolve_rates
 from .idle import IdleShutoff
 from .branding import logo_data_uri
 from .pdf_invoice import invoice_pdf
+from .pdf_invoice import invoice_filename
 from .mail import send_invoice, send_test_email
 from .gmail import async_send_invoice as async_send_gmail_invoice, async_send_test_email as async_send_gmail_test
 
@@ -227,6 +228,28 @@ class BillingRuntime(DataUpdateCoordinator):
             temporary = pdf_path.with_suffix(".pdf.tmp")
             temporary.write_bytes(invoice_pdf(invoice))
             temporary.replace(pdf_path)
+
+    def _read_invoice_pdf(self, invoice):
+        """Serve the private archived bytes, regenerating only a missing file."""
+        self._write_invoice(invoice)
+        path = Path(self.hass.config.path('ev_chargepoint_invoices', self.entry.entry_id, invoice['period'] + '.pdf'))
+        if path.stat().st_size > 10 * 1024 * 1024:
+            raise ValueError('Invoice PDF exceeds the download size limit')
+        data = path.read_bytes()
+        if not data.startswith(b'%PDF-'):
+            raise ValueError('Archived invoice is not a PDF')
+        return data
+
+    async def async_invoice_pdf(self, period):
+        """Read an issued invoice; never approve, reprice or send email."""
+        import base64
+        async with self.lock:
+            invoice = self.ledger.data['invoices'].get(period)
+            if invoice is None:
+                raise ValueError('Issued invoice not found')
+            data = await self.hass.async_add_executor_job(self._read_invoice_pdf, invoice)
+            return {'filename': invoice_filename(invoice), 'mime_type': 'application/pdf',
+                    'pdf_base64': base64.b64encode(data).decode('ascii')}
 
     async def _send(self, period):
         if self.config.get("smtp_provider") == "none":

@@ -213,6 +213,29 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             write(self.runtime, invoice)
             self.assertTrue(pdf.read_bytes().startswith(b'%PDF-'))
             self.assertEqual(html.read_text(encoding='utf-8'), 'Existing private invoice')
+
+    async def test_pdf_download_returns_archived_bytes_without_sending_or_issuing(self):
+        import base64
+        invoice = self.runtime.ledger.issue('2026-01', '2026-02', 'entry', NOW)
+        before = deepcopy(self.runtime.ledger.data)
+        with TemporaryDirectory() as directory:
+            self.hass.config = SimpleNamespace(path=lambda *parts: str(Path(directory).joinpath(*parts)))
+            self.runtime._write_invoice = runtime_module.BillingRuntime._write_invoice.__get__(self.runtime)
+            result = await self.runtime.async_invoice_pdf('2026-01')
+            file = Path(directory) / 'ev_chargepoint_invoices/entry/2026-01.pdf'
+            self.assertEqual(base64.b64decode(result['pdf_base64']), file.read_bytes())
+            self.assertEqual(result['mime_type'], 'application/pdf')
+            self.assertEqual(result['filename'], invoice['number'] + '.pdf')
+            file.write_bytes(b'%PDF-saved-original')
+            second = await self.runtime.async_invoice_pdf('2026-01')
+            self.assertEqual(base64.b64decode(second['pdf_base64']), b'%PDF-saved-original')
+            file.write_bytes(b'<html>not a PDF</html>')
+            with self.assertRaises(ValueError):
+                await self.runtime.async_invoice_pdf('2026-01')
+        self.assertEqual(before, self.runtime.ledger.data)
+        self.mail.assert_not_called()
+        with self.assertRaises(ValueError):
+            await self.runtime.async_invoice_pdf('2025-12')
     async def test_gmail_oauth_uses_connected_account_without_smtp(self):
         self.runtime.config["smtp_provider"] = "gmail_oauth"
         send = AsyncMock()
