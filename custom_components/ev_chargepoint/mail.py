@@ -5,7 +5,7 @@ from email.utils import parseaddr
 import smtplib
 import ssl
 
-from .billing import invoice_html, invoice_text
+from .email_invoice import SUBJECT, email_html, email_text
 from .branding import logo_bytes
 from .pdf_invoice import invoice_pdf, invoice_filename
 
@@ -52,12 +52,12 @@ def send_invoice(config, invoice):
         raise ValueError("Invoice has no customer email address")
     validate_mail(config, recipient)
     message = EmailMessage()
-    message["Subject"] = f"EV ChargePoint invoice {invoice['number']}"
+    message["Subject"] = SUBJECT
     message["From"] = config["smtp_sender"]
     message["To"] = recipient
-    message.set_content(invoice_text(invoice))
+    message.set_content(email_text(invoice))
     message.add_alternative(
-        invoice_html(invoice, logo_src="cid:ev-chargepoint-logo"), subtype="html"
+        email_html(invoice, logo_src="cid:ev-chargepoint-logo"), subtype="html"
     )
     message.get_payload()[-1].add_related(
         logo_bytes(),

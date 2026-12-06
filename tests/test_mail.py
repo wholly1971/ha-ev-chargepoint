@@ -16,6 +16,7 @@ mail = importlib.util.module_from_spec(spec)
 with patch.dict(sys.modules, {"mail_test": package}):
     spec.loader.exec_module(mail)
     billing = sys.modules["mail_test.billing"]
+    email_module = sys.modules["mail_test.email_invoice"]
 
 
 class MailTests(unittest.TestCase):
@@ -56,6 +57,7 @@ class MailTests(unittest.TestCase):
             message = smtp.send_message.call_args.args[0]
             self.assertEqual(message["To"], "customer@example.com")
             self.assertEqual(message["From"], "sender@example.com")
+            self.assertEqual(message['Subject'], 'Your EV Electricity Bill')
             self.assertIn("text/html", message.as_string())
             attachments = list(message.iter_attachments())
             self.assertEqual(len(attachments), 1)
@@ -67,6 +69,31 @@ class MailTests(unittest.TestCase):
                 "cid:ev-chargepoint-logo", message.get_body(preferencelist=("html",)).get_content()
             )
             self.assertNotIn("secret-app-password", message.as_string())
+
+    def test_summary_uses_snapshot_dates_totals_and_escapes_customer_text(self):
+        self.invoice['settings']['customer'] = '<script>Customer</script>'
+        self.invoice['total'] = '31.00'
+        self.invoice['kwh'] = '62'
+        values = email_module.summary(self.invoice)
+        self.assertEqual(values['days'], 31)
+        self.assertEqual(values['daily_cost'], 1)
+        self.assertEqual(values['daily_energy'], 2)
+        body = email_module.email_html(self.invoice)
+        self.assertIn('01 Jan 2026 to 31 Jan 2026', body)
+        self.assertIn('AUD 31.00', body)
+        self.assertIn('&lt;script&gt;Customer&lt;/script&gt;', body)
+        self.assertNotIn('<script>', body)
+        self.assertNotIn('Last year', body)
+        self.assertNotIn('Overdue charges', body)
+
+    def test_weekly_summary_uses_inclusive_sunday_and_seven_days(self):
+        self.invoice.update(period_start='2026-11-30T00:00:00+10:00',
+                            period_end='2026-12-07T00:00:00+10:00', billing_period='weekly')
+        self.invoice['total'] = '7.00'
+        values = email_module.summary(self.invoice)
+        self.assertEqual(values['days'], 7)
+        self.assertEqual(values['period'], '30 Nov 2026 to 06 Dec 2026')
+        self.assertEqual(values['daily_cost'], 1)
 
     def test_implicit_tls_uses_verified_context(self):
         self.config.update(smtp_security="tls", smtp_port=465)
