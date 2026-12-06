@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.4 - 2026-12-07
+
+- Redesign outgoing bills as branded mobile-friendly electricity summaries with subject Your EV Electricity Bill, bill dates, total, payment instructions and daily usage/cost snapshot.
+- Use immutable invoice values, disclose missing readings and retain detailed PDF attachments for SMTP and connected Gmail. No invented balances or historical comparisons and no automatic resend on update.
+
 ## 0.6.3 - 2026-12-01
 
 - Compact PDF invoice rows and refresh existing PDF presentation from immutable snapshots without resending email.

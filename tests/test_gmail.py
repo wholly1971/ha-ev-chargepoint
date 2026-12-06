@@ -71,7 +71,7 @@ class GmailTests(unittest.IsolatedAsyncioTestCase):
         message = BytesParser(policy=policy.default).parsebytes(urlsafe_b64decode(call.kwargs['body']['raw']))
         self.assertEqual(message['To'], 'original@example.com')
         self.assertEqual(message['From'], 'me')
-        self.assertIn('EV-test-2026-09', message['Subject'])
+        self.assertEqual(message['Subject'], 'Your EV Electricity Bill')
         attachment = list(message.iter_attachments())[0]
         self.assertEqual(attachment.get_content_type(), 'application/pdf')
         self.assertTrue(attachment.get_payload(decode=True).startswith(b'%PDF-'))
@@ -85,7 +85,7 @@ class GmailTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_provider_failure_is_reported_to_delivery_tracking(self):
         self.entries[0].runtime_data.get_resource.side_effect = KeyError("provider unavailable")
-        with patch.object(gmail, "invoice_html", return_value="Invoice HTML"), patch.object(gmail, "invoice_text", return_value="Invoice"), patch.object(gmail, "invoice_pdf", return_value=b"%PDF-"), self.assertRaisesRegex(RuntimeError, "submission failed"):
+        with patch.object(gmail, "email_html", return_value="Invoice HTML"), patch.object(gmail, "email_text", return_value="Invoice"), patch.object(gmail, "invoice_pdf", return_value=b"%PDF-"), self.assertRaisesRegex(RuntimeError, "submission failed"):
             await gmail.async_send_invoice(self.hass, {}, {
                 "number": "EV-test",
                 "settings": {"customer_email": "customer@example.com"},

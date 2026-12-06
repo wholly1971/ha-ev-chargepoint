@@ -7,8 +7,9 @@ from base64 import urlsafe_b64encode
 from homeassistant.util import slugify
 from homeassistant.exceptions import HomeAssistantError
 
-from .billing import invoice_html, invoice_text
+from .email_invoice import SUBJECT, email_html, email_text
 from .pdf_invoice import invoice_pdf, invoice_filename
+from .branding import logo_bytes
 
 
 def resolve_gmail(hass, entry_id=""):
@@ -53,9 +54,11 @@ async def async_send_invoice(hass, config, invoice):
         message = EmailMessage()
         message["To"] = recipient
         message["From"] = "me"
-        message["Subject"] = f"EV ChargePoint invoice {invoice['number']}"
-        message.set_content(invoice_text(invoice))
-        message.add_alternative(invoice_html(invoice), subtype="html")
+        message["Subject"] = SUBJECT
+        message.set_content(email_text(invoice))
+        message.add_alternative(email_html(invoice), subtype="html")
+        logo = await hass.async_add_executor_job(logo_bytes)
+        message.get_payload()[-1].add_related(logo, maintype="image", subtype="png", cid="<ev-chargepoint-logo>", disposition="inline", filename="ev-chargepoint-logo.png")
         pdf = await hass.async_add_executor_job(invoice_pdf, invoice)
         message.add_attachment(pdf, maintype="application", subtype="pdf", filename=invoice_filename(invoice))
         resource = await auth.get_resource()

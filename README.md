@@ -15,7 +15,7 @@
 Home Assistant custom integration for scheduled EV charging, electricity charges,
 and monthly customer invoices. Install as a HACS custom repository.
 
-**Current release: 0.6.3.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
+**Current release: 0.6.4.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
 delivery testing is still required before customer use.
 
 Install a numbered release in HACS, rather than `main` or a commit hash, for
@@ -429,3 +429,7 @@ In Invoices, select **Open latest invoice PDF** or **Open PDF** beside an invoic
 Monthly bills close automatically at the local month boundary and use only recorded consumption, even when readings have gaps or the first month is partial. Missing-reading disclosures remain in the invoice and graph; no usage is estimated. A zero-energy, zero-total month does not send an empty automatic invoice. The portal shows green Billing for the current month and Issued for invoiced months. Other billing periods retain their review rules. PDF save failures still withhold email, and failed or uncertain submissions require deliberate retry.
 
 Invoice rows now use compact spacing. Existing saved PDFs refresh their presentation once from the original immutable snapshot; invoice numbers, amounts and email records stay unchanged, and opening a PDF does not resend it.
+
+### Bill summary email (0.6.4)
+
+Automatic invoice emails use the subject **Your EV Electricity Bill**, with EV ChargePoint branding, the bill period and total, payment instructions, average daily cost and recorded usage, and tariff energy totals. The detailed PDF stays attached. Figures come from the issued snapshot; unavailable overdue balances, due dates and prior-year comparisons are not invented. No existing invoice is reissued or emailed by updating.
