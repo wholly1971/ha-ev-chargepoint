@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.5 - 2026-12-07
+
+- Add Configure > How to pay with optional PayID, BPAY and bank account checkboxes and validated text fields, preserving leading zeros.
+- Show selected methods and inline logos in the outgoing bill email footer and plain-text alternative, using immutable invoice payment details. Preserve PDF attachments and delivery records.
+
 ## 0.6.4 - 2026-12-07
 
 - Redesign outgoing bills as branded mobile-friendly electricity summaries with subject Your EV Electricity Bill, bill dates, total, payment instructions and daily usage/cost snapshot.

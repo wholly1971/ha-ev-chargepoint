@@ -12,6 +12,7 @@ from .billing import decimal
 from .const import DEFAULTS, DOMAIN, TARIFF_BANDS, INVOICE_BILLING_OPTIONS
 from .mail import validate_mail
 from .gmail import resolve_gmail, validate_recipient
+from .payments import PAYMENT_DEFAULTS, validate_payments, PaymentValidationError
 
 
 def schema(values, hass=None):
@@ -123,7 +124,7 @@ def email_schema(values, hass):
 
 
 def main_values(values):
-    return {key: value for key, value in values.items() if key not in (*EMAIL_KEYS, "invoice_billing_option", "billing_period", "session_power_threshold", "session_idle_minutes") and not key.startswith("tariff_") and key != "sensor_rate_tax_percent"}
+    return {key: value for key, value in values.items() if key not in (*PAYMENT_DEFAULTS, *EMAIL_KEYS, "invoice_billing_option", "billing_period", "session_power_threshold", "session_idle_minutes") and not key.startswith("tariff_") and key != "sensor_rate_tax_percent"}
 
 
 def tariff_schema(values):
@@ -385,7 +386,35 @@ class EVBillingConfigFlow(EmailFlowMixin, config_entries.ConfigFlow, domain=DOMA
 
 
 class EVBillingOptionsFlow(EmailFlowMixin, config_entries.OptionsFlow):
+    async def async_step_charging(self, user_input=None):
+        self._general_settings = True
+        return await self.async_step_init(user_input)
+
+    async def async_step_how_to_pay(self, user_input=None):
+        values = {**DEFAULTS, **self.config_entry.data, **self.config_entry.options}
+        errors = {}
+        if user_input is not None:
+            values.update({key: value for key, value in user_input.items() if key in PAYMENT_DEFAULTS})
+            try:
+                validate_payments(values)
+            except PaymentValidationError as exc:
+                errors[exc.field] = 'invalid_payment_details'
+            else:
+                return self.async_create_entry(title='', data=values)
+        fields = {}
+        for key, default in PAYMENT_DEFAULTS.items():
+            if isinstance(default, bool):
+                fields[vol.Required(key, default=values.get(key, default))] = selector.BooleanSelector()
+            elif key == 'payid_type':
+                fields[vol.Required(key, default=values.get(key, default))] = selector.SelectSelector(
+                    selector.SelectSelectorConfig(options=['email', 'mobile'], translation_key='payid_type'))
+            else:
+                fields[vol.Optional(key, default=values.get(key, default))] = selector.TextSelector()
+        return self.async_show_form(step_id='how_to_pay', data_schema=vol.Schema(fields), errors=errors)
+
     async def async_step_init(self, user_input=None):
+        if user_input is None and not getattr(self, '_general_settings', False):
+            return self.async_show_menu(step_id='init', menu_options=['charging', 'how_to_pay'])
         errors = {}
         if user_input is not None:
             try:

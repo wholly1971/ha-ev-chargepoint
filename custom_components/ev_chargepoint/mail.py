@@ -6,7 +6,8 @@ import smtplib
 import ssl
 
 from .email_invoice import SUBJECT, email_html, email_text
-from .branding import logo_bytes
+from .branding import logo_bytes, payment_logo_bytes
+from .payments import payment_methods
 from .pdf_invoice import invoice_pdf, invoice_filename
 
 
@@ -67,6 +68,9 @@ def send_invoice(config, invoice):
         disposition="inline",
         filename="ev-chargepoint-logo.png",
     )
+    for kind, _ in payment_methods(invoice['settings']):
+        message.get_payload()[-1].add_related(payment_logo_bytes(kind), maintype='image', subtype='png',
+            cid=f'<ev-payment-{kind}>', disposition='inline', filename=f'{kind}.png')
     message.add_attachment(invoice_pdf(invoice), maintype="application", subtype="pdf",
                            filename=invoice_filename(invoice))
     _submit_message(config, message)

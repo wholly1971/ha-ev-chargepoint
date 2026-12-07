@@ -17,6 +17,7 @@ with patch.dict(sys.modules, {"mail_test": package}):
     spec.loader.exec_module(mail)
     billing = sys.modules["mail_test.billing"]
     email_module = sys.modules["mail_test.email_invoice"]
+    payment_module = sys.modules["mail_test.payments"]
 
 
 class MailTests(unittest.TestCase):
@@ -104,6 +105,26 @@ class MailTests(unittest.TestCase):
             context = factory.call_args.kwargs["context"]
             self.assertTrue(context.check_hostname)
             smtp.starttls.assert_not_called()
+
+    def test_selected_payment_footer_has_inline_logos_and_pdf(self):
+        self.invoice['settings'].update(payid_enabled=True, payid_type='email',
+            payid_value='pay@example.com', bank_enabled=True, bank_bsb='012-345',
+            bank_account='00123456', bank_name='Example Co', bpay_enabled=False,
+            bpay_biller_code='999999', bpay_reference='998877')
+        with patch.object(mail, '_submit_message') as submit:
+            mail.send_invoice(self.config, self.invoice)
+        message = submit.call_args.args[1]
+        html = message.get_body(preferencelist=('html',)).get_content()
+        self.assertIn('How to pay', html)
+        self.assertIn('pay@example.com', html)
+        self.assertIn('00123456', html)
+        self.assertNotIn('998877', html)
+        cids = {part['Content-ID'] for part in message.walk() if part['Content-ID']}
+        self.assertIn('<ev-payment-payid>', cids)
+        self.assertIn('<ev-payment-bank>', cids)
+        self.assertNotIn('<ev-payment-bpay>', cids)
+        self.assertEqual([part.get_content_type() for part in message.iter_attachments()], ['application/pdf'])
+        self.assertIn('HOW TO PAY', message.get_body(preferencelist=('plain',)).get_content())
 
     def test_recipient_cannot_be_redirected_by_later_config(self):
         self.config["customer_email"] = "other@example.com"

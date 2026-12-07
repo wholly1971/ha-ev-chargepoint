@@ -12,3 +12,10 @@ def logo_bytes():
 
 def logo_data_uri():
     return "data:image/png;base64," + b64encode(logo_bytes()).decode("ascii")
+
+
+@cache
+def payment_logo_bytes(kind):
+    if kind not in ('payid', 'bpay', 'bank'):
+        raise ValueError('Unknown payment logo')
+    return (Path(__file__).parent / 'brand' / (kind + '.png')).read_bytes()

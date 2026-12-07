@@ -65,6 +65,7 @@ class GmailTests(unittest.IsolatedAsyncioTestCase):
                          "seller": "Seller", "fixed_fee": "0", "tax_percent": "0",
                          "currency": "AUD", "payment_instructions": "Reference EV-test"},
         }
+        invoice['settings'].update(bank_enabled=True, bank_bsb='012-345', bank_account='00123456', bank_name='Example Co')
         await gmail.async_send_invoice(self.hass, {"customer_email": "changed@example.com"}, invoice)
         call = self.resource.users().messages().send.call_args
         self.assertEqual(call.kwargs['userId'], 'me')
@@ -72,6 +73,8 @@ class GmailTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(message['To'], 'original@example.com')
         self.assertEqual(message['From'], 'me')
         self.assertEqual(message['Subject'], 'Your EV Electricity Bill')
+        self.assertIn('00123456', message.get_body(preferencelist=('html',)).get_content())
+        self.assertIn('<ev-payment-bank>', {part['Content-ID'] for part in message.walk() if part['Content-ID']})
         attachment = list(message.iter_attachments())[0]
         self.assertEqual(attachment.get_content_type(), 'application/pdf')
         self.assertTrue(attachment.get_payload(decode=True).startswith(b'%PDF-'))

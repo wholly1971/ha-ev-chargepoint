@@ -1,5 +1,11 @@
 """Constants for EV ChargePoint."""
 
+PAYMENT_DEFAULTS = {
+    "payid_enabled": False, "payid_type": "email", "payid_value": "",
+    "bpay_enabled": False, "bpay_biller_code": "", "bpay_reference": "",
+    "bank_enabled": False, "bank_bsb": "", "bank_account": "", "bank_name": "",
+}
+
 DOMAIN = "ev_chargepoint"
 DEFAULTS = {
     "name": "EV charging",
@@ -44,3 +50,6 @@ for band in TARIFF_BANDS:
     DEFAULTS.update({f"tariff_{band}_enabled": False, f"tariff_{band}_start": "00:00:00",
                      f"tariff_{band}_end": "00:00:00", f"tariff_{band}_rate": "0",
                      f"tariff_{band}_sensor_includes_tax": True, f"tariff_{band}_rate_includes_gst": False})
+
+
+DEFAULTS.update(PAYMENT_DEFAULTS)

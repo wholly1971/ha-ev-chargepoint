@@ -8,6 +8,29 @@ import unittest
     importlib.util.find_spec("homeassistant"), "Home Assistant is not installed locally"
 )
 class HomeAssistantInterfaceTests(unittest.TestCase):
+    def test_payment_settings_menu_validation_and_unrelated_settings_preserved(self):
+        import asyncio
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from custom_components.ev_chargepoint.config_flow import EVBillingOptionsFlow
+        from custom_components.ev_chargepoint.const import DEFAULTS
+        saved = {**DEFAULTS, 'power_sensor': 'sensor.ev', 'smtp_password': 'test-secret', 'auto_email': True}
+        entry = SimpleNamespace(entry_id='existing', data=saved, options={})
+        flow = EVBillingOptionsFlow()
+        with patch.object(EVBillingOptionsFlow, 'config_entry', new=entry):
+            menu = asyncio.run(flow.async_step_init())
+            self.assertEqual(menu['type'], 'menu')
+            self.assertIn('how_to_pay', menu['menu_options'])
+            invalid = asyncio.run(flow.async_step_how_to_pay({'bank_enabled': True, 'bank_bsb': '123'}))
+            self.assertEqual(invalid['errors']['bank_bsb'], 'invalid_payment_details')
+            result = asyncio.run(flow.async_step_how_to_pay({'bank_enabled': True, 'bank_bsb': '012-345',
+                'bank_account': '00123456', 'bank_name': 'Example Co'}))
+        self.assertEqual(result['type'], 'create_entry')
+        self.assertEqual(result['data']['bank_account'], '00123456')
+        self.assertEqual(result['data']['smtp_password'], 'test-secret')
+        self.assertEqual(result['data']['power_sensor'], 'sensor.ev')
+        self.assertTrue(result['data']['auto_email'])
+
     def test_inclusive_prices_require_positive_gst_and_fields_exist(self):
         from types import SimpleNamespace
         from custom_components.ev_chargepoint.config_flow import validate, schema, tariff_schema, ConfigValidationError

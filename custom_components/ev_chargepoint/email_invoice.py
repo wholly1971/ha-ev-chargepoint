@@ -4,6 +4,7 @@ from html import escape
 
 from .billing import decimal, invoice_text, money
 from .invoice_usage import daily_usage
+from .payments import payment_html, payment_text, payment_methods
 
 SUBJECT = 'Your EV Electricity Bill'
 
@@ -26,7 +27,7 @@ def email_text(invoice):
     return (f"{SUBJECT}\nYour PDF invoice is attached.\n"
             f"Average daily cost: {currency} {money(values['daily_cost'])}\n"
             f"Average daily recorded usage: {values['daily_energy']:.2f} kWh\n\n"
-            + invoice_text(invoice))
+            + invoice_text(invoice) + payment_text(invoice))
 
 
 def email_html(invoice, *, logo_src='cid:ev-chargepoint-logo'):
@@ -47,6 +48,8 @@ def email_html(invoice, *, logo_src='cid:ev-chargepoint-logo'):
                 'Some meter readings are missing; the attached PDF details coverage. No missing usage has been estimated.</p>'
                 if invoice.get('partial') or invoice.get('gap_seconds') else '')
     terms = escape(config.get('payment_instructions') or '').replace('\n', '<br>')
+    if not terms and payment_methods(config):
+        terms = 'Use a payment method in the How to pay section below.'
     return f'''<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><title>{SUBJECT}</title></head>
 <body style="margin:0;background:#f1f5f8;color:#152a4a;font-family:Arial,Helvetica,sans-serif">
 <div style="display:none;max-height:0;overflow:hidden">Your EV bill for {values['period']}: {currency} {invoice['total']}. PDF attached.</div>
@@ -59,5 +62,6 @@ def email_html(invoice, *, logo_src='cid:ev-chargepoint-logo'):
 <tr><td style="padding:0 26px 26px"><table role="presentation" width="100%" style="border:1px solid #e1e8ed"><tr><td style="padding:20px"><b>Payment details</b><p style="font-size:14px;line-height:1.6">{terms or 'Please contact the sender for payment instructions.'}</p><p style="font-size:12px;color:#66768a">Payment reference: {number}<br>Issued: {escape(invoice['issued_at'][:10])}</p></td></tr></table></td></tr>
 <tr><td align="center" style="padding:28px 24px;background:#f5f9fc;border-top:1px solid #e1e8ed"><h2 style="font-size:26px;font-weight:400;margin:0 0 16px;color:#112b64">Your usage and cost snapshot</h2><p style="font-size:16px">Average daily cost for this bill period</p><p style="font-size:38px;margin:18px 0 8px">{currency} {money(values['daily_cost'])}</p><p style="font-size:20px;margin:0 0 18px">{values['daily_energy']:.2f} kWh per day</p><table role="presentation" width="100%"><tr><td height="14" style="background:#05bfc5;border-radius:7px;font-size:1px">&nbsp;</td></tr></table><p style="font-size:14px;color:#66768a">Recorded usage: {values['energy']:.3f} kWh across {values['days']} calendar {'day' if values['days'] == 1 else 'days'}.<br>Daily cost includes the GST and any fixed fee on this bill.</p>{coverage}</td></tr>
 <tr><td style="padding:24px 26px">{('<h2 style="font-size:20px">Charging by tariff</h2><table width="100%" cellspacing="0" cellpadding="0" style="font-size:14px">' + tariff_rows + '</table>') if tariff_rows else ''}<p style="font-size:14px;line-height:1.6">See your attached PDF for rates, charge breakdown, GST and daily usage graph.</p></td></tr>
+{payment_html(invoice)}
 <tr><td style="padding:24px 26px;background:#112b64;color:#fff;font-size:13px;line-height:1.6"><b>Thank you for charging with EV ChargePoint</b><br>{seller}<br><span style="color:#d9fafa">This email is a bill summary, not a payment receipt.</span></td></tr>
 </table></td></tr></table></body></html>'''
