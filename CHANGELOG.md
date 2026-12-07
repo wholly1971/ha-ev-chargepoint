@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.6
+## 0.6.6 - 2026-12-07
 
 - Split integration settings into independent charging, tariffs, pricing sensors, billing, invoice details, email, and payment pages.
 
