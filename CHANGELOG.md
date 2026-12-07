@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.6
+
+- Split integration settings into independent charging, tariffs, pricing sensors, billing, invoice details, email, and payment pages.
+
 ## 0.6.5 - 2026-12-07
 
 - Add Configure > How to pay with optional PayID, BPAY and bank account checkboxes and validated text fields, preserving leading zeros.
