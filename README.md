@@ -15,7 +15,7 @@
 Home Assistant custom integration for scheduled EV charging, electricity charges,
 and monthly customer invoices. Install as a HACS custom repository.
 
-**Current release: 0.6.4.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
+**Current release: 0.6.5.** See [release notes](CHANGELOG.md). Live Gmail/SMTP
 delivery testing is still required before customer use.
 
 Install a numbered release in HACS, rather than `main` or a commit hash, for
@@ -433,3 +433,9 @@ Invoice rows now use compact spacing. Existing saved PDFs refresh their presenta
 ### Bill summary email (0.6.4)
 
 Automatic invoice emails use the subject **Your EV Electricity Bill**, with EV ChargePoint branding, the bill period and total, payment instructions, average daily cost and recorded usage, and tariff energy totals. The detailed PDF stays attached. Figures come from the issued snapshot; unavailable overdue balances, due dates and prior-year comparisons are not invented. No existing invoice is reissued or emailed by updating.
+
+### How to pay (0.6.5)
+
+Open Settings > Devices & services > EV ChargePoint > Configure > **How to pay**. Tick PayID, BPAY or bank transfer and enter the corresponding details. PayID supports mobile or email; BPAY requires your registered biller code and customer reference; bank transfer requires BSB, account number and account name. Numbers are saved as text to preserve leading zeros. Nothing is enabled or inferred automatically.
+
+Only selected, complete methods appear in the bill email footer with inline logos and a plain-text alternative. Payment details are saved in new invoice snapshots; changing settings does not rewrite issued invoices or resend email. Existing free-text payment instructions remain available. Payment methods provide instructions only and do not register accounts or process transactions. Official PayID and BPAY artwork is sourced from Australian Payments Plus; see brand/SOURCES.md.
