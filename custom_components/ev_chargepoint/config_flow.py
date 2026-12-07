@@ -219,6 +219,8 @@ class EmailFlowMixin:
             except ConfigValidationError as exc:
                 errors["base" if exc.field == "auto_email" else exc.field] = exc.code
             else:
+                if getattr(self, "_email_only", False):
+                    return self.async_create_entry(title="", data=self._values)
                 return await self.async_step_invoice_billing()
         provider = self._values["smtp_provider"]
         return self.async_show_form(
@@ -386,9 +388,78 @@ class EVBillingConfigFlow(EmailFlowMixin, config_entries.ConfigFlow, domain=DOMA
 
 
 class EVBillingOptionsFlow(EmailFlowMixin, config_entries.OptionsFlow):
+    def _saved_settings(self):
+        return {**DEFAULTS, **self.config_entry.data, **self.config_entry.options}
+
+    async def _settings_page(self, step, keys, user_input):
+        values = self._saved_settings()
+        display = {**values, **(user_input or {})}
+        fields = {key: field for key, field in schema(display, self.hass).schema.items()
+                  if key.schema in keys}
+        if step == "rates":
+            fields.update(tariff_schema(display).schema)
+        errors = {}
+        if user_input is not None:
+            allowed = {key.schema for key in fields}
+            for key in allowed:
+                if key in user_input:
+                    values[key] = user_input[key]
+                elif key.endswith("_sensor") and key != "power_sensor":
+                    values.pop(key, None)
+                elif key == "charger_switch":
+                    values.pop(key, None)
+            try:
+                candidate = dict(values)
+                if step == "email_settings":
+                    candidate["auto_email"] = False
+                validate(self.hass, candidate, self.config_entry.entry_id)
+                if candidate["billing_period"] == "each_charge" and decimal(candidate["fixed_fee"]):
+                    raise ConfigValidationError("fixed_fee", "session_fixed_fee")
+            except ConfigValidationError as exc:
+                errors[exc.field if exc.field in allowed else "base"] = exc.code
+            except (ValueError, InvalidOperation):
+                errors["base"] = "invalid_config"
+            else:
+                if step == "email_settings" and values["smtp_provider"] != "none":
+                    self._email_only = True
+                    self._entry_id = self.config_entry.entry_id
+                    self._values = values
+                    return await self.async_step_email()
+                if step == "email_settings":
+                    candidate["auto_email"] = False
+                return self.async_create_entry(title="", data=candidate)
+        return self.async_show_form(step_id=step, data_schema=vol.Schema(fields), errors=errors)
+
     async def async_step_charging(self, user_input=None):
-        self._general_settings = True
-        return await self.async_step_init(user_input)
+        return await self._settings_page("charging", {
+            "power_sensor", "charger_switch", "schedule_mode", "start_time", "end_time",
+            "control_switch", "idle_shutoff_minutes", "idle_power_threshold", "max_age",
+        }, user_input)
+
+    async def async_step_rates(self, user_input=None):
+        return await self._settings_page("rates", {
+            "currency", "rate", "rate_includes_gst", "fixed_fee", "fixed_fee_includes_gst",
+            "tax_percent", "billing_scope", "use_tariff_bands",
+        }, user_input)
+
+    async def async_step_pricing(self, user_input=None):
+        return await self._settings_page("pricing", {
+            "agl_rate_sensor", "agl_supply_sensor", "agl_feed_in_sensor",
+        }, user_input)
+
+    async def async_step_invoice_details(self, user_input=None):
+        return await self._settings_page("invoice_details", {
+            "name", "seller", "customer", "payment_instructions",
+        }, user_input)
+
+    async def async_step_email_settings(self, user_input=None):
+        return await self._settings_page("email_settings", {"smtp_provider", "auto_email"}, user_input)
+
+    async def async_step_invoice_billing(self, user_input=None):
+        if not hasattr(self, "_values"):
+            self._entry_id = self.config_entry.entry_id
+            self._values = self._saved_settings()
+        return await super().async_step_invoice_billing(user_input)
 
     async def async_step_how_to_pay(self, user_input=None):
         values = {**DEFAULTS, **self.config_entry.data, **self.config_entry.options}
@@ -413,8 +484,9 @@ class EVBillingOptionsFlow(EmailFlowMixin, config_entries.OptionsFlow):
         return self.async_show_form(step_id='how_to_pay', data_schema=vol.Schema(fields), errors=errors)
 
     async def async_step_init(self, user_input=None):
-        if user_input is None and not getattr(self, '_general_settings', False):
-            return self.async_show_menu(step_id='init', menu_options=['charging', 'how_to_pay'])
+        if user_input is None:
+            return self.async_show_menu(step_id='init', menu_options=['charging', 'rates', 'pricing', 'invoice_billing',
+                                                                     'invoice_details', 'email_settings', 'how_to_pay'])
         errors = {}
         if user_input is not None:
             try:
@@ -434,7 +506,7 @@ class EVBillingOptionsFlow(EmailFlowMixin, config_entries.OptionsFlow):
                 self._values["auto_email"] = False
                 return await self.async_step_invoice_billing()
         return self.async_show_form(
-            step_id="init",
+            step_id="charging",
             errors=errors,
-            data_schema=schema(user_input or self.config_entry.options or self.config_entry.data, self.hass),
+            data_schema=schema(user_input or self._saved_settings(), self.hass),
         )
